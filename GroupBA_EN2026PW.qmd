@@ -1,0 +1,225 @@
+---
+title: 'Trabalho prático: formular uma questão ecológica e recolher dados para a responder'
+subtitle: "Explorar o crescimento do musgo sobre diferentes fatores"
+author: "Grupo BA: Hugo Silva, Yuliana Silva e André Ramos"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+toc: true
+number-sections: true
+colorlinks: true
+format:
+  html: 
+    code-fold: true
+    html-math-method: katex
+    self-contained: true
+  pdf: 
+    geometry: 
+      - top=30mm
+      - left=20mm
+  docx: default
+editor: visual
+csl: mee.csl
+bibliography: ENrefs.bib
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(ggplot2)
+library(dplyr)
+library(readxl)
+```
+
+# Introduction (3/20)
+
+Os briófitos que colonizam troncos respondem a microcondições de luz, humidade e substrato, pelo que a cobertura de musgo pode variar ao longo do tronco e entre locais.\
+Neste trabalho avaliámos se a área de musgo no tronco se diferencia em função da exposição solar (sol vs sombra), da espécie e do local de amostragem, e de medidas do tronco (altura da mancha de musgo e diâmetro).\
+Recolhemos dados no Parque Florestal de Monsanto, no mato da Lagoa de Albufeira e no Parque Termal de Cucos, usando um protocolo de caminhada com direção aleatória e seleção 50/50 das árvores encontradas.\
+A área de musgo foi estimada por comprimento × largura (com soma quando havia várias manchas). As observações de sol/sombra foram feitas entre as 15:00 e as 16:30, classificando o musgo como exposto ao sol ou à sombra conforme a orientação no tronco.\
+A análise é exploratória (gráficos e estatísticas descritivas), alinhada com boas práticas de exploração prévia aos modelos (@Zuur2009; @Baillie2022).
+
+## The question (1/20)
+
+O crescimento do musgo diferencia-se ao longo do tronco das árvores?
+
+## The data (1/20)
+
+Ficheiros entregues / no repositório:\
+- Dados R EN.xlsx\
+- Metadata BA.txt
+- GroupBA_EN2026PW.qmd\
+- GroupBA_EN2026PW.docx\
+- GroupBA_EN2026PW.txt\
+- este relatório (Word)\
+- outros ficheiros necessários para o .qmd\
+Repositório GitHub: GroupBA_EN2026PW.
+
+Variáveis recolhidas:\
+- Y resposta (contínua): Área musgo — área de cobertura de musgo no tronco (cm²), estimada por comprimento × largura; se houver várias manchas, soma das áreas.\
+- X1 explicativa (binária): Exposição — exposição do musgo no tronco.\
+- X2 explicativa (categórica): Local — Monsanto, Lagoa de Albufeira ou Cucos;\
+- X3 explicativa (contínua): Diametro — diâmetro do tronco (cm);\
+- X4 explicativa (contínua): Altura — altura da mancha de musgo no tronco (cm) como variável contínua adicional;\
+- X5 explicativa (categórica): Espécie — espécie da árvore como variável categórica adicional.
+
+# Methods (3/20)
+
+Em cada local, entrámos na zona de estudo evitando ficar apenas nas extremidades e avançámos para o interior. De seguida sorteámos uma direção aleatória e percorremos essa linha. Para cada árvore encontrada, decidimos com probabilidade 50/50 se a analisávamos. Se a árvore fosse selecionada e não tivesse musgo, registámos apenas a espécie e o diâmetro do tronco. Se tivesse musgo, medimos com fita métrica (por isso as variáveis contínuas estão em cm) o comprimento e a largura de cada mancha e somámos as áreas na mesma árvore. Após analisar cerca de 5 a 10 árvores, avançámos novamente para o interior, sorteámos outra direção e repetimos o procedimento várias vezes.\
+A classificação sol/sombra foi feita entre as 15:00 e as 16:30: se o musgo estava virado ao sol classificámos como sol; caso contrário, como sombra. Este desenho reduz a concentração numa única margem do sítio e introduz aleatoriedade na direção e na escolha das árvores, embora fatores como espécie dominante e estrutura do povoamento possam ainda confundir comparações entre locais.
+
+## Read the data in (1/20)
+
+```{r}
+dados <- read_excel("Dados R EN.xlsx")
+```
+
+# Exploratory Data Analysis (4/20)
+
+Usámos apenas registos com área de musgo e diâmetro disponíveis (n = 114). A área de musgo varia em várias ordens de grandeza, pelo que os gráficos usam escala log10 no eixo Y, exceto para Y\~X3 em que usamos a escala de raiz quadrada para melhor visualização.
+
+```{r}
+# Selecionar observações com musgo presente
+dados2 <- dados %>%
+  filter(`Área musgo` > 0, Exposição %in% c("Sol", "Sombra"))
+
+```
+
+```{r}
+#Fazer o gráfico Y~X1
+ggplot(dados2, aes(x = Exposição, y = `Área musgo`, fill = Exposição)) +
+  geom_boxplot(alpha = 0.85, outlier.alpha = 0.6, show.legend = FALSE, width = 0.5) +
+  scale_y_log10(
+    breaks = c(1e+01, 1e+03, 1e+05),
+    labels = c("1e+01", "1e+03", "1e+05")
+  ) +
+  labs(
+    title = "Área de musgo por exposição solar",
+    x = "Exposição solar",
+    y = "Área de musgo (cm², escala log10)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(hjust = 0),
+    axis.text.x = element_text(color = "black"),
+    axis.text.y = element_text(color = "black")
+  )
+
+# Fazer o teste estatístico
+testeX1<-wilcox.test( `Área musgo` ~ Exposição , data = dados2, conf.int = TRUE)
+```
+
+Figura 1. Box plot Y \~ X1: área de musgo (log10) em sombra vs sol. Nesta primeira figura comparámos a variável contínua Y com a binária X1, sendo que não há muita diferença observável entre a área dos musgos que estão ao sol com os que estão à sombra.\
+Fazendo o teste de Mann-Whitney dá resultado a um valor p de `r round(testeX1$p.value,2)`, como este valor é tão elevado podemos dizer que de acordo com os dados, a área do musgo não é dependente da exposição solar.
+
+```{r}
+# Fazer o gráfico Y~X2
+ggplot(dados2, aes(x = Local, y = `Área musgo`, fill = Local)) +
+  geom_boxplot(alpha = 0.85, outlier.alpha = 0.6, show.legend = FALSE) +
+  scale_y_log10(
+    breaks = c(1e+01, 1e+03, 1e+05),
+    labels = c("1e+01", "1e+03", "1e+05")
+  ) +
+  labs(
+    title = "Área de musgo por local de amostragem",
+    x = "Local",
+    y = "Área de musgo (cm², escala log10)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(hjust = 0),
+    axis.text.x = element_text(color = "black"),
+    axis.text.y = element_text(color = "black")
+  )
+
+# Fazer o teste estatístico
+testeX2<-kruskal.test( `Área musgo` ~ Local, data = dados2)
+```
+
+Figura 2. Box plot Y \~ X2: área de musgo (log10) por local.\
+Ao compararmos a variável continua Y com a variável categórica X2, ou seja, a área do musgo com o local de amostragem, já é possível observar uma diferença entre a área dos musgos de cada local.\
+O teste de Kruskal-Wallis resultou num valor p de `r round(testeX2$p.value,14)`, um valor extremamente pequeno, significando que a área do musgo realmente é muito dependente do local em que se encontra.
+
+```{r}
+# Fazer o gráfico Y~X3
+ggplot(dados2, aes(x = Diâmetro, y = `Área musgo`)) +
+  geom_point(color = "#2E8B57", alpha = 0.65, size = 2.2) +
+  geom_smooth(method = "lm", color = "#1B4F72", se = TRUE, linewidth = 1.2) +
+  scale_x_continuous(breaks = seq(0, 90, by = 10)) +
+  scale_y_sqrt(
+    breaks = c(0, 1000, 5000, 10000, 20000, 40000, 60000),
+    limits = c(0, 65000)
+  ) +
+  labs(
+    title = "Relação entre o diâmetro do tronco e a área de musgo",
+    x = "Diâmetro do tronco (cm)",
+    y = "Área de musgo (cm², escala raiz quadrada)"
+  ) +
+  theme_minimal(base_size = 12)
+
+
+# Fazer teste estatístico
+testeX3<-cor.test(dados2$Diâmetro,dados2$`Área musgo`, method = "spearman")
+```
+
+Figura 3. Gráfico de dispersão com linha de tendência Y \~ X3: área de musgo (raiz quadrada) vs diâmetro do tronco.\
+O gráfico de dispersão entre duas variáveis contínuas, Y e X3, apresenta uma linha de tendência sendo que a sombra à volta mostra o intervalo de confiança de 95%.\
+Para comparar a correlação entre duas variáveis diferentes foi realizado o teste de Spearman, o teste inicial (que foi mostrado na apresentação) foi feito com todas as amostras, incluindo as que não apresentavam musgo, o resultado desse teste foi um valor p com 0.00373 e rho de 0.240. Com a decisão de não utilizar as amostras sem musgo, acabou-se com um valor p de `r round(testeX3$p.value,4)` e rho de `r round(testeX3$estimate,3)`, existe uma tendência positiva muito fraca e marginalmente não significativa (p \> 0,05).
+
+```{r}
+# Fazer gráfico X4~Y
+ggplot(dados2, aes(x = Altura, y = `Área musgo`)) +
+  geom_point(color = "#2E8B57", alpha = 0.65, size = 2.2) +
+  geom_smooth(method = "lm", color = "#1B4F72", se = TRUE, linewidth = 1.2) +
+  scale_y_log10(
+    breaks = c(1e+01, 1e+03, 1e+05),
+    labels = c("1e+01", "1e+03", "1e+05")
+  ) +
+  labs(
+    title = "Relação entre a altura no tronco e a área de musgo",
+    x = "Altura da mancha de musgo (cm)",
+    y = "Área de musgo (cm², escala log10)"
+  ) +
+  theme_minimal(base_size = 12)
+
+#Fazer teste estatístico
+testeX4 <- cor.test(dados2$Altura, dados2$`Área musgo`, method = "spearman")
+```
+
+Figura 4. Gráfico de dispersão Y\~X4: Área de musgo (log10) vs altura no tronco (variável adicional).\
+Foi usado o mesmo método que o gráfico anterior, neste gráfico é possível ver que a grande parte dos musgos crescem a partir da base da árvore (Altura=0)\
+Ao usar o teste de Spearmen resultou num valor p muito reduzido de `r round(testeX4$p.value,14)` com rho de `r round(testeX4$estimate,3)`, mostrando uma correlação negativa entre a altura da mancha e a área do musgo.
+
+# Discussion (4/20)
+
+Os dados exploratórios sugerem que a cobertura de musgo é altamente variável entre árvores. A exposição solar, por si só, não separa de forma óbvia as áreas de musgo nas condições e hora de amostragem usadas, este pode ser o caso devido ao facto de que a direção do sol muda durante o dia, fazendo com que amostras que anotámos como se estivem á sombra possam estar ao sol noutra altura do dia.\
+O local foi a variável que mostrou mais significância, sendo que é possível observar que o Parque Termal de Cucos apresenta musgos muito maiores comparado com os outros dois, isto pode ser devido ao facto de por ser um parque termal tem uma humidade bastante elevada, mas não se pode tirar nenhuma conclusão pois pode existir outro fator que esteja a afetar o crescimento dos musgos desse local.\
+O diâmetro do tronco é marginalmente não significativo, sendo que no gráfico pareça que há uma correlação entre o diâmetro e a área do musgo, mas esteve acima do valor de significância que usamos neste estudo (p=0.05), é possível que uma pesquisa focada na interação destas duas variáveis, com um número de amostras mais elevado, possa levar a um resultado diferente.\
+Para a altura em que o musgo se encontra no tronco, o facto de grande parte dos musgos se encontrarem na base pode ter afetado o resultado do teste, sendo que o valor p foi muito pequeno, mas com os resultados que tivemos destas amostras, podemos dizer que quanto mais alto estiver o musgo, menor será o seu tamanho.
+
+## Answering the question (1/20)
+
+Sim, os dados contêm informação relevante, sobretudo sobre a posição do musgo no tronco e a variação entre os locais. Contudo, a evidência exploratória de que sol vs sombra ou o diâmetro expliquem a área de musgo é fraca, podendo um estudo mais extenso mudar os resultados para o diâmetro.\
+A conclusão provisória é que a cobertura parece mais associada a heterogeneidade local e à posição basal no tronco do que a uma regra simples de exposição solar.
+
+## If repeating the work (1/20)
+
+Se repetíssemos o trabalho:\
+(i) teríamos tido em conta o nível imensurável de musgo no parque termal dado que temos problema de medições de altura acima de 2 metros);\
+(ii)para haver uma analise mais profissional ter em conta a quantidade de espécies na lagoa de albufeira dado que a quantidade de pinheiros tanto bravos e mansos é muito maior que qualquer outra;\
+(iii) clarificaríamos melhor, ou arranjar outra estratégia de variável binaria tendo em conta que a exposição ao sol tem alguns problemas.
+
+# Data collection
+
+![André a coletar dados](MA.jpeg)\
+Figura 5. André a coletar dados\
+![Musgo numa árvore em Monsanto](MM.jpeg)\
+Figura 6. Musgo numa árvore em Monsanto\
+![Musgo numa árvore na Lagoa de Albufeira](LM2.jpeg)\
+Figura 7. Musgo numa árvore na Lagoa de Albufeira\
+![Musgo numa árvore em Cucos](CM2.png)\
+Figura 8. Musgo numa árvore em Cucos\
+![Cobertura do musgo em Cucos](CM3.png)\
+Figura 9. Cobertura do musgo em Cucos
+
+# References (1/20)
